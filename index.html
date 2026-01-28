@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shop Item Manager</title>
+
+<style>
+* { box-sizing: border-box; font-family: Arial, sans-serif; }
+body { margin: 0; background: #f4f6f8; }
+header { background: #1e293b; color: #fff; padding: 1rem; text-align: center; }
+.container { padding: 1rem; max-width: 1200px; margin: auto; }
+.form-card { background: #fff; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+input, button { padding: 0.7rem; font-size: 1rem; }
+button { background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+button:hover { background: #1d4ed8; }
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+th, td { padding: 0.7rem; text-align: center; border-bottom: 1px solid #e5e7eb; }
+th { background: #f1f5f9; }
+.summary { margin-top: 1rem; font-size: 1.1rem; font-weight: bold; display: flex; gap: 1rem; flex-wrap: wrap; }
+.delete { background:#dc2626; margin-top:4px; }
+@media (max-width:600px){ th,td{font-size:.85rem;} }
+</style>
+</head>
+
+<body>
+<header><h1>🛒 Shop Item Manager</h1></header>
+
+<div class="container">
+<button onclick="location.href='sell.html'">
+  Go to Selling Page
+</button>
+
+<div class="form-card">
+<h2>Add Item</h2>
+<div class="form-grid">
+<input id="name" placeholder="Item Name">
+<input id="barcode" placeholder="Barcode Number">
+<input id="buyPrice" type="number" placeholder="Buying Price">
+<input id="sellPrice" type="number" placeholder="Selling Price">
+<input id="stock" type="number" placeholder="Stock Quantity">
+<button onclick="addItem()">Add Item</button>
+</div>
+</div>
+
+<div class="form-card">
+<h2>Search Items</h2>
+<input id="search" placeholder="Search by name or barcode..." oninput="render()">
+</div>
+
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Barcode</th>
+<th>Buy</th>
+<th>Sell</th>
+<th>Stock</th>
+<th>Sold</th>
+<th>Profit</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="itemTable"></tbody>
+</table>
+
+<div class="summary">
+<div>Total Revenue: $<span id="revenue">0</span></div>
+<div>Total Profit: $<span id="profit">0</span></div>
+<div>Total Items Quantity: <span id="totalQty">0</span></div>
+<div>Total Buying Cost: $<span id="totalCost">0</span></div>
+</div>
+
+</div>
+
+<script>
+let items = JSON.parse(localStorage.getItem("shopItems")) || [];
+
+function save() {
+  localStorage.setItem("shopItems", JSON.stringify(items));
+}
+
+function addItem() {
+  const name = document.getElementById("name").value.trim();
+  const barcode = document.getElementById("barcode").value.trim();
+  const buy = +buyPrice.value;
+  const sell = +sellPrice.value;
+  const stock = +document.getElementById("stock").value;
+
+  if (!name || !barcode || buy <= 0 || sell <= 0 || stock <= 0) {
+    alert("Enter valid item details including barcode");
+    return;
+  }
+
+  items.push({ name, barcode, buy, sell, stock, sold: 0 });
+  save();
+  clearInputs();
+  render();
+}
+
+function sellItem(i) {
+  if (items[i].stock <= 0) return alert("Out of stock");
+  items[i].stock--;
+  items[i].sold++;
+  save();
+  render();
+}
+
+function deleteItem(i) {
+  if (!confirm("Delete this item?")) return;
+  items.splice(i,1);
+  save();
+  render();
+}
+
+function render() {
+  const table = document.getElementById("itemTable");
+  const search = document.getElementById("search").value.toLowerCase();
+  table.innerHTML = "";
+
+  items.forEach((item, index) => {
+    if (item.name.toLowerCase().includes(search) || item.barcode.includes(search)) {
+      const profit = (item.sell - item.buy) * item.sold;
+      table.innerHTML += `
+        <tr>
+          <td>${item.name}</td>
+          <td>${item.barcode}</td>
+          <td>$${item.buy}</td>
+          <td>$${item.sell}</td>
+          <td>${item.stock}</td>
+          <td>${item.sold}</td>
+          <td>$${profit}</td>
+          <td>
+            <button onclick="sellItem(${index})">Sell</button>
+            <button class="delete" onclick="deleteItem(${index})">Delete</button>
+          </td>
+        </tr>`;
+    }
+  });
+
+  document.getElementById("revenue").textContent = items.reduce((t,i)=>t+i.sell*i.sold,0);
+  document.getElementById("profit").textContent = items.reduce((t,i)=>t+(i.sell-i.buy)*i.sold,0);
+  document.getElementById("totalQty").textContent = items.reduce((t,i)=>t+i.stock+i.sold,0);
+  document.getElementById("totalCost").textContent = items.reduce((t,i)=>t+i.buy*(i.stock+i.sold),0);
+}
+
+function clearInputs() {
+  ["name","barcode","buyPrice","sellPrice","stock"].forEach(id=>document.getElementById(id).value="");
+}
+
+render();
+</script>
+</body>
+</html>

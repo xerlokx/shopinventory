@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Selling Page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body { font-family: Arial; background:#f4f6f8; margin:0; }
+header { background:#1e293b; color:#fff; padding:1rem; text-align:center; }
+.container { max-width:1100px; margin:auto; padding:1rem; }
+.card { background:#fff; padding:1rem; border-radius:8px; margin-bottom:1rem; box-shadow:0 2px 6px rgba(0,0,0,.1); }
+input, button { padding:.6rem; margin:.3rem 0; width:100%; }
+button { background:#2563eb; color:#fff; border:none; cursor:pointer; }
+button:hover { background:#1d4ed8; }
+table { width:100%; border-collapse:collapse; margin-top:.5rem; }
+th, td { padding:.5rem; border-bottom:1px solid #ddd; text-align:center; }
+.total { font-size:1.2rem; font-weight:bold; }
+.actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+.actions button { flex:1; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>💳 Selling Page</h1>
+<div class="actions">
+<button onclick="location.href='index.html'">⬅ Back to Inventory</button>
+<button onclick="location.href='daily_report.html'">📊 Daily Report</button>
+</div>
+</header>
+
+<div class="container">
+
+<!-- ADD ITEM -->
+<div class="card">
+<h3>Add Item to Voucher</h3>
+<input id="barcode" placeholder="Scan / Enter Barcode">
+<input id="qty" type="number" min="1" value="1">
+<button onclick="addToVoucher()">Add</button>
+</div>
+
+<!-- VOUCHER -->
+<div class="card">
+<h3>🧾 Current Voucher</h3>
+<div id="voucherInfo"></div>
+<table>
+<thead>
+<tr>
+<th>Item</th><th>Qty</th><th>Price</th><th>Total</th>
+</tr>
+</thead>
+<tbody id="voucherTable"></tbody>
+</table>
+
+<div class="total">
+Grand Total: $<span id="grandTotal">0</span>
+</div>
+
+<div class="actions">
+<button onclick="finalizeVoucher()">Finalize Sale</button>
+<button onclick="printVoucher()">🖨 Print Voucher</button>
+<button onclick="newVoucher()">New Voucher</button>
+</div>
+</div>
+
+</div>
+
+<script>
+let items = JSON.parse(localStorage.getItem("shopItems")) || [];
+let vouchers = JSON.parse(localStorage.getItem("shopVouchers")) || [];
+
+let currentVoucher = null;
+
+function newVoucher() {
+  const now = new Date();
+  currentVoucher = {
+    id: "VCH-" + Date.now(),
+    date: now.toISOString().slice(0,10),
+    time: now.toLocaleTimeString(),
+    items: [],
+    grandTotal: 0,
+    profit: 0
+  };
+  renderVoucher();
+}
+
+function addToVoucher() {
+  const barcode = document.getElementById("barcode").value.trim();
+  const qty = Number(document.getElementById("qty").value);
+
+  if (!barcode || qty <= 0) return alert("Invalid input");
+
+  const item = items.find(i => i.barcode === barcode);
+  if (!item) return alert("Item not found");
+  if (item.stock < qty) return alert("Not enough stock");
+
+  item.stock -= qty;
+  item.sold += qty;
+
+  const lineTotal = qty * item.sell;
+  currentVoucher.items.push({
+    barcode,
+    name: item.name,
+    qty,
+    price: item.sell,
+    total: lineTotal
+  });
+
+  currentVoucher.grandTotal += lineTotal;
+  currentVoucher.profit += qty * (item.sell - item.buy);
+
+  localStorage.setItem("shopItems", JSON.stringify(items));
+
+  document.getElementById("barcode").value = "";
+  document.getElementById("qty").value = 1;
+
+  renderVoucher();
+}
+
+function renderVoucher() {
+  if (!currentVoucher) newVoucher();
+  document.getElementById("voucherInfo").innerHTML = `
+    Voucher No: <strong>${currentVoucher.id}</strong><br>
+    Date: ${currentVoucher.date} ${currentVoucher.time}
+  `;
+  const table = document.getElementById("voucherTable");
+  table.innerHTML = "";
+  currentVoucher.items.forEach(i => {
+    table.innerHTML += `
+      <tr>
+        <td>${i.name}</td><td>${i.qty}</td><td>$${i.price}</td><td>$${i.total}</td>
+      </tr>
+    `;
+  });
+  document.getElementById("grandTotal").textContent = currentVoucher.grandTotal;
+}
+
+function finalizeVoucher() {
+  if (currentVoucher.items.length === 0) return alert("Voucher is empty");
+  vouchers.push(currentVoucher);
+  localStorage.setItem("shopVouchers", JSON.stringify(vouchers));
+  alert("Sale completed!");
+  newVoucher();
+}
+
+function printVoucher() {
+  if (!currentVoucher || currentVoucher.items.length === 0) return alert("Nothing to print");
+  let voucherWindow = window.open('', 'PRINT', 'height=600,width=400');
+  voucherWindow.document.write(`<pre>Voucher No: ${currentVoucher.id}\nDate: ${currentVoucher.date} ${currentVoucher.time}\n\nItems:\n`);
+  currentVoucher.items.forEach(i => {
+    voucherWindow.document.write(`${i.name} x${i.qty} @ $${i.price} = $${i.total}\n`);
+  });
+  voucherWindow.document.write(`\nGrand Total: $${currentVoucher.grandTotal}\nProfit: $${currentVoucher.profit}</pre>`);
+  voucherWindow.document.close();
+  voucherWindow.focus();
+  voucherWindow.print();
+}
+
+newVoucher();
+</script>
+
+</body>
+</html>
